@@ -12,13 +12,28 @@ This package is the durable answer: one source of truth, imported by every repo.
 
 - **DSN gate.** If `SENTRY_DSN` is absent (local dev), init is a no-op. Consumers call `initSentry(...)` unconditionally at boot.
 - **Env-aware `tracesSampleRate`.** `production` → 0.1, `staging` → 1.0, anything else (dev, test) → 0.0.
-- **`beforeSend` PII scrubber.** Strips emails and phone numbers from every string in the event payload, plus redacts known PII-keyed fields (`email`, `phone`, `name`, `firstName`, `lastName`, `mobile`, `fullName`, `displayName`, and variants). Mutates in place; never drops events; never throws.
+- **One cleaner for everything that leaves the app** (`beforeSend`, `beforeSendTransaction`, `beforeSendSpan`, `beforeBreadcrumb`). See "What is sent" below. **If the cleaning itself fails, the event is dropped, not sent as it was** (up to v0.2.0 it was sent unscrubbed).
 - **Standard tag set.** `repo: <slug>` on every event, plus whatever you pass in `extraTags`.
+
+## What is sent (v0.3.0)
+
+For errors, ordinary requests, their spans and breadcrumbs alike:
+
+- **Request headers:** only `content-type`, `content-length` and `user-agent`, also where the SDK copies headers into span attributes.
+- **Never sent:** cookies, the request body, query strings and fragments, `http.client_ip`, and the local variables of a stack frame.
+- **Addresses** (`request.url`, `http.url`, `http.target`, `url.full`, span descriptions, transaction names, breadcrumbs, and addresses inside messages) are cut at `?` and `#`, and lose any `user:password@`.
+- **Paths:** a part after `/c/`, `/d/`, `/verify/` or `/invite/`, and a part of 24 or more letters and digits that is not made of words, becomes `[token]`. A route template such as `[id]` stays.
+- **Emails, phone numbers and PII-keyed fields** (`email`, `phone`, `name`, `firstName`, `lastName`, `mobile`, `fullName`, `displayName`, and variants) are redacted.
+- **Kept:** the error's name and message, the stack, the lines of code around it (our own source), the route, the status, the `repo` tag.
+
+The cleaner returns a copy: it never changes the request, or an object you passed to `console.error`.
+
+Not covered: Sentry's logs (`enableLogs`, off by default) and metrics, and streamed spans (`traceLifecycle: "stream"`). Don't turn those on without extending the cleaner.
 
 ## Installation
 
 ```bash
-npm install github:rello-platform/sentry-init#v0.1.0
+npm install github:rello-platform/sentry-init#v0.3.0
 ```
 
 The package has zero runtime dependencies. You bring your own Sentry SDK:
@@ -66,7 +81,7 @@ Sentry.init({
 });
 ```
 
-The built-in `beforeSend` scrubber runs on every event regardless of override — spread wins for scalar keys, but `beforeSend` should not be replaced unless you're also scrubbing PII another way.
+The built-in cleaner runs on every event unless you override it. Spread wins for scalar keys, so don't replace `beforeSend`, `beforeSendTransaction`, `beforeSendSpan` or `beforeBreadcrumb`: call the exported `cleanEvent`, `cleanSpan` or `cleanBreadcrumb` from your own.
 
 ## `repo` tag values
 
@@ -132,8 +147,11 @@ export async function GET(req: Request) {
 
 Three of the Next.js spokes (Harvest-Home, The-Drumbeat, MarketIntel) additionally require a middleware `PUBLIC_PATHS` entry for any new `/api/<foo>` route — otherwise the session-auth middleware 401/307s before the handler runs. See `APP-AUDIT-AGENT-PROTOCOL.md` §2.23 for the full per-repo table.
 
-## Not in scope (v0.1.0)
+## Tests
+
+`npm test` compiles and runs `test/`: the rules one at a time, and made-up requests through `@sentry/node` 10.55.0 and 10.56.0 into a collector on the same machine.
+
+## Not in scope
 
 - **Per-handler `captureException` wiring.** Individual handlers that want to attach domain context (hashed leadId, enrollmentId, sendIdempotencyKey) should go through NA-013 Phase 2's `runStage()` structural wrapper, not call this package's functions directly. This package is foundation only.
-- **Tests.** The PII scrubber is regex-based and deserves unit tests in a future version — add alongside the first bug report or before v1.0.0.
 - **BetterStack / uptime monitors.** Out of scope — those are external infra, not SDK code.

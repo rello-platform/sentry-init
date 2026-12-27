@@ -1,0 +1,12 @@
+{
+  "inBearer": "INHEADERKEY123",
+  "inApiKey": "INXAPI123",
+  "inWebhookSecret": "INSECRET123",
+  "inCookie": "INCOOKIE123",
+  "inQuery": "INQUERY123",
+  "inBody": "INBODY123",
+  "inEmail": "someone@example.com",
+  "outQueryKey": "OUTQUERYKEY123",
+  "outBearer": "OUTHEADERKEY123",
+  "outApiKey": "OUTXAPI123"
+}
