@@ -8,9 +8,17 @@
  * What this package enforces fleet-wide:
  *   - `SENTRY_DSN` gate: if absent, init is a no-op (local dev stays quiet).
  *   - Env-aware `tracesSampleRate`: production=0.1, staging=1.0, dev=0.0.
- *   - `beforeSend` PII scrubber: emails, phone numbers, and known PII-keyed
- *     fields (email/phone/name/firstName/lastName/mobile/fullName/displayName)
- *     are redacted before the event leaves the process.
+ *   - One cleaner for everything that leaves the process (errors, ordinary
+ *     requests, their spans, breadcrumbs):
+ *       - request headers keep only content-type, content-length and
+ *         user-agent; cookies, request bodies and query strings are removed;
+ *         every address is cut at "?" and "#"; a part of a path that looks
+ *         like a token becomes "[token]";
+ *       - emails, phone numbers and PII-keyed fields (email/phone/name/
+ *         firstName/lastName/mobile/fullName/displayName) are redacted;
+ *       - local variables of stack frames are removed; the lines of code
+ *         around an error stay.
+ *     If the cleaning itself fails, the event is dropped, not sent.
  *   - Standard tag set: at minimum `repo: <slug>` so dashboard slices are
  *     uniform across 13 services.
  *
@@ -67,10 +75,17 @@ export declare function initSentry(Sentry: SentryLike, opts: SentryInitOptions):
 export declare function resolveSampleRate(environment: string): number;
 export declare function scrubString(input: string): string;
 /**
- * `beforeSend` hook. Mutates the event in place and returns it. Never
- * throws — a throwing beforeSend silently drops every event. Returning
- * `null` would also drop events; we return the (scrubbed) event so the
- * stack trace still reaches Sentry with PII stripped out.
+ * `beforeSend` and `beforeSendTransaction`. Returns a cleaned copy of the
+ * event, or `null` (the event is dropped) if the cleaning fails.
  */
-export declare function scrubPiiBeforeSend<T extends object>(event: T): T;
+export declare function cleanEvent<T extends object>(event: T): T | null;
+/** The `beforeSend` hook. Same cleaner as for ordinary requests. */
+export declare const scrubPiiBeforeSend: typeof cleanEvent;
+/** `beforeBreadcrumb`. Returns `null` (no breadcrumb) if the cleaning fails. */
+export declare function cleanBreadcrumb<T extends object>(breadcrumb: T): T | null;
+/**
+ * `beforeSendSpan`. The SDK does not let a span be dropped here, so a span that
+ * cannot be cleaned keeps only its ids and times.
+ */
+export declare function cleanSpan<T extends object>(span: T): T;
 //# sourceMappingURL=index.d.ts.map

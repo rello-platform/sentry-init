@@ -1,7 +1,7 @@
 {
   "name": "@rello-platform/sentry-init",
-  "version": "0.2.0",
-  "description": "Shared Sentry init for the Rello ecosystem — PII scrubbing, env-aware sampling, standard tags. Consumers bring their own @sentry/nextjs or @sentry/node.",
+  "version": "0.3.0",
+  "description": "Shared Sentry init for the Rello ecosystem — no headers, cookies or query strings leave the app, PII scrubbing, env-aware sampling, standard tags. Consumers bring their own @sentry/nextjs or @sentry/node.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -14,10 +14,13 @@
     "compile": "tsc",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run compile",
-    "hooks": "git config core.hooksPath .husky || true"
+    "hooks": "git config core.hooksPath .husky || true",
+    "test": "tsc && node --test test/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
+    "sentry-node-1055": "npm:@sentry/node@10.55.0",
+    "sentry-node-1056": "npm:@sentry/node@10.56.0",
     "typescript": "^5.4.0"
   },
   "repository": {
